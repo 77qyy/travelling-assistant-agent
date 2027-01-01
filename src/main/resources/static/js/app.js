@@ -86,6 +86,37 @@
     });
   }
 
+  const AGENT_MARK = /【(步骤(?:\s*\d+)?|思考|行动|观察|状态|错误|最终行程|提示)】/;
+  const FINAL_MARK = "【最终行程】";
+
+  function parseAgentStream(raw) {
+    const text = raw || "";
+    const idx = text.indexOf(FINAL_MARK);
+    return {
+      isAgent: AGENT_MARK.test(text),
+      hasFinal: idx >= 0,
+      answer: idx >= 0 ? text.slice(idx + FINAL_MARK.length).trim() : "",
+    };
+  }
+
+  function dedupeMarkdownImages(text) {
+    const seen = new Set();
+    return String(text || "").replace(/!\[([^\]]*)]\(([^)]+)\)/g, (full, _alt, url) => {
+      const key = String(url || "").trim();
+      if (!key || seen.has(key)) return "";
+      seen.add(key);
+      return full;
+    });
+  }
+
+  function visibleAssistantContent(message) {
+    const raw = message.raw || message.content || "";
+    const parsed = parseAgentStream(raw);
+    if (!parsed.isAgent) return dedupeMarkdownImages(raw);
+    if (parsed.hasFinal) return dedupeMarkdownImages(parsed.answer);
+    return "";
+  }
+
   function renderMarkdown(text) {
     if (typeof marked === "undefined" || typeof DOMPurify === "undefined") {
       return escapeHtml(text).replace(/\n/g, "<br>");
@@ -124,7 +155,8 @@
               <div class="bubble">${escapeHtml(m.content)}</div>
             </article>`;
         }
-        if (m.pending && !m.content) {
+        const visible = visibleAssistantContent(m);
+        if (m.pending && !visible) {
           return `
             <article class="msg msg-assistant" data-pending="1">
               <div class="avatar">途</div>
@@ -139,7 +171,7 @@
           <article class="msg msg-assistant${m.pending ? " is-streaming" : ""}">
             <div class="avatar">途</div>
             <div class="bubble">
-              <div class="md">${renderMarkdown(m.content)}</div>
+              <div class="md">${renderMarkdown(visible)}</div>
               ${m.pending ? '<span class="stream-caret" aria-hidden="true"></span>' : ""}
             </div>
           </article>`;
@@ -161,7 +193,8 @@
       return;
     }
 
-    if (message.pending && !message.content) {
+    const visible = visibleAssistantContent(message);
+    if (message.pending && !visible) {
       article.dataset.pending = "1";
       article.classList.remove("is-streaming");
       bubble.innerHTML = `
@@ -172,7 +205,7 @@
       delete article.dataset.pending;
       article.classList.toggle("is-streaming", Boolean(message.pending));
       bubble.innerHTML = `
-        <div class="md">${renderMarkdown(message.content || "")}</div>
+        <div class="md">${renderMarkdown(visible)}</div>
         ${message.pending ? '<span class="stream-caret" aria-hidden="true"></span>' : ""}`;
     }
     scrollToBottom();
@@ -360,12 +393,14 @@
       await requestStream(text, conv.id, abort.signal, (chunk) => {
         if (!chunk) return;
         gotAny = true;
-        assistantMsg.content += chunk;
+        assistantMsg.raw = `${assistantMsg.raw || ""}${chunk}`;
+        assistantMsg.content = visibleAssistantContent(assistantMsg);
         assistantMsg.pending = true;
         updateLastAssistantView(assistantMsg);
       });
 
       assistantMsg.pending = false;
+      assistantMsg.content = visibleAssistantContent(assistantMsg);
       if (!assistantMsg.content) {
         assistantMsg.content = "（空回复）";
       }
@@ -385,7 +420,8 @@
         // 流式完全失败时降级 /chat/sync（避免重复调用 Agent：仅未收到任何分片时）
         try {
           const fallback = await requestSync(text, conv.id, abort.signal);
-          assistantMsg.content = fallback || "（空回复）";
+          assistantMsg.raw = fallback || "";
+          assistantMsg.content = visibleAssistantContent(assistantMsg) || fallback || "（空回复）";
         } catch (syncErr) {
           assistantMsg.content =
             `请求失败：${syncErr?.message || err?.message || "请确认后端已启动"}`;

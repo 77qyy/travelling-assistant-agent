@@ -55,14 +55,16 @@ public class ToolCallAgent extends ReactAgent {
             log.info("{} toolCalls={}", name, assistantMessage.getToolCalls());
             log.info("{} assistantText={}", name, assistantMessage.getText());
 
+            List<?> toolCalls = assistantMessage.getToolCalls();
             String assistantText = assistantMessage.getText();
-            if (assistantText != null && !assistantText.isBlank()) {
+            boolean hasToolCalls = toolCalls != null && !toolCalls.isEmpty();
+            // 最终行程只在【最终行程】里输出一次，避免思考过程和正文各渲染一遍配图
+            if (hasToolCalls && assistantText != null && !assistantText.isBlank()) {
                 emit("【思考】" + assistantText + "\n");
             }
 
-            List<?> toolCalls = assistantMessage.getToolCalls();
             // 无工具调用 = 最终回答，结束
-            if (toolCalls == null || toolCalls.isEmpty()) {
+            if (!hasToolCalls) {
                 state = AgentState.FINISHED;
                 messagesList.add(assistantMessage);
                 emit("【状态】无工具调用，准备输出最终行程。\n");

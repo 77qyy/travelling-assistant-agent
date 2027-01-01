@@ -42,6 +42,16 @@ export function parseAgentStream(raw) {
   }
 }
 
+export function dedupeMarkdownImages(text) {
+  const seen = new Set()
+  return String(text || '').replace(/!\[([^\]]*)]\(([^)]+)\)/g, (full, _alt, url) => {
+    const key = String(url || '').trim()
+    if (!key || seen.has(key)) return ''
+    seen.add(key)
+    return full
+  })
+}
+
 export function kindLabel(kind) {
   const map = {
     步骤: '步骤',

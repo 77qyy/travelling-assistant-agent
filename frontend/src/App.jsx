@@ -4,7 +4,7 @@ import Composer from './components/Composer'
 import MessageItem from './components/MessageItem'
 import Sidebar from './components/Sidebar'
 import Welcome from './components/Welcome'
-import { parseAgentStream } from './utils/agentStream'
+import { dedupeMarkdownImages, parseAgentStream } from './utils/agentStream'
 import {
   loadConversations,
   saveConversations,
@@ -33,7 +33,7 @@ function normalizeConversations(list) {
       return {
         ...message,
         steps: parsed.steps,
-        content: parsed.hasFinal ? parsed.answer : message.content,
+        content: parsed.hasFinal ? dedupeMarkdownImages(parsed.answer) : message.content,
       }
     }),
   }))
@@ -116,9 +116,9 @@ export default function App() {
       const parsed = parseAgentStream(last.raw)
       if (parsed.isAgent) {
         last.steps = parsed.steps
-        last.content = parsed.hasFinal ? parsed.answer : ''
+        last.content = parsed.hasFinal ? dedupeMarkdownImages(parsed.answer) : ''
       } else {
-        last.content = last.raw
+        last.content = dedupeMarkdownImages(last.raw)
         last.steps = []
       }
       last.pending = true
@@ -166,7 +166,9 @@ export default function App() {
       })
       patchLastAssistant(convId, (last) => {
         last.pending = false
-        if (!last.content) last.content = last.raw || '（空回复）'
+        if (!last.content) {
+          last.content = dedupeMarkdownImages(last.raw) || '（空回复）'
+        }
         return last
       })
     } catch (err) {
@@ -179,7 +181,9 @@ export default function App() {
       } else if (gotAny) {
         patchLastAssistant(convId, (last) => {
           last.pending = false
-          if (!last.content) last.content = last.raw || `请求中断：${err?.message || '未知错误'}`
+          if (!last.content) {
+            last.content = dedupeMarkdownImages(last.raw) || `请求中断：${err?.message || '未知错误'}`
+          }
           return last
         })
       } else {
@@ -195,7 +199,9 @@ export default function App() {
             pending: false,
             raw: fallback,
             steps: parsed.isAgent ? parsed.steps : [],
-            content: parsed.isAgent ? parsed.answer || fallback : fallback || '（空回复）',
+            content: parsed.isAgent
+              ? dedupeMarkdownImages(parsed.answer || fallback)
+              : dedupeMarkdownImages(fallback) || '（空回复）',
           }))
         } catch (syncErr) {
           patchLastAssistant(convId, (last) => ({

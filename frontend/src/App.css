@@ -440,6 +440,16 @@
   color: var(--text-soft);
 }
 
+.md img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  margin: 10px 0;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
 .msg-actions {
   margin-top: 8px;
 }

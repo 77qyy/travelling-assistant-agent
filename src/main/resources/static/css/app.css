@@ -389,6 +389,16 @@ textarea {
   overflow-x: auto;
 }
 
+.bubble .md img {
+  display: block;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  margin: 10px 0;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
 .typing {
   display: inline-flex;
   gap: 5px;
