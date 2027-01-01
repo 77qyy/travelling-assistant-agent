@@ -1,0 +1,15 @@
+spring:
+  application:
+    name: travelling-assistant-agent
+  profiles:
+    active: dev
+
+  ai:
+    dashscope:
+      api-key: ${DASHSCOPE_API_KEY:}
+      base-url: ${DASHSCOPE_BASE_URL:https://dashscope.aliyuncs.com}
+
+chat:
+  model:
+    intent: ${CHAT_MODEL_INTENT:glm-5.2}
+    dialogue: ${CHAT_MODEL_DIALOGUE:qwen3.7-max}
